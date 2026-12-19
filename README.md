@@ -23,7 +23,7 @@ An unofficial proof of concept for running eM Client 10.4.5674 on Linux using Wi
 
 The goal of this project is to demonstrate that eM Client can run on Linux without maintaining a separate native Linux codebase.
 
-## Installation
+## Installation & User Guide
 
 Clone this repository and run the automated build script:
 
@@ -32,12 +32,35 @@ git clone https://github.com/albekol/em-client-flatpak-poc.git
 cd em-client-flatpak-poc && ./build.sh
 ```
 
-The builder automatically handles dependencies, downloads the original eM Client installer, applies compatibility patches, prepares fonts, extracts application icons and builds the Flatpak.
+The builder automatically handles dependencies, downloads the
+original eM Client installer, applies compatibility patches,
+prepares fonts, extracts application icons and builds the Flatpak.
 
 Two installation options are available:
 
 - **[a] Make Flatpak (proof of concept) and install**
 - **[b] Install directly (quicker)**
+
+Both installation methods should work equally well.
+
+Creating a complete Flatpak bundle takes considerably longer,
+but you can reuse the resulting .flatpak file on your other
+Linux machines without rebuilding the application.
+
+You can also install the generated .flatpak file using KDE
+Discover or your preferred Flatpak-compatible software installer.
+
+The Flatpak was built and tested on Fedora Linux 45, but
+should run on any Linux distribution supporting Flatpak.
+
+Once installed, eM Client can be launched from your desktop
+application menu or by running:
+
+```bash
+flatpak run com.emclient.Wine
+```
+
+## Advanced Information (Not for Users)
 
 ### Development builds without installation
 
@@ -54,12 +77,6 @@ To build without creating a portable bundle:
 ```
 
 Required build dependencies may still be installed.
-
-Once installed, eM Client can be launched from your desktop application menu or by running:
-
-```bash
-flatpak run com.emclient.Wine
-```
 
 ## Current Status
 
