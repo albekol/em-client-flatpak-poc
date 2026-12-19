@@ -357,3 +357,15 @@ Additional thanks to:
 Feedback, bug reports, testing and contributions are welcome.
 
 The ultimate goal is to demonstrate a practical way of bringing eM Client to Linux with minimal additional development and maintenance effort.
+
+### Licensing and Activation
+
+License activation and in-app purchases have not been fully tested.
+Microsoft Store purchasing functionality may not work under Wine.
+
+Our additional Microsoft Store compatibility patch modifies only
+three startup-related methods. An IL comparison found no changes
+to the licensing logic attributable to this patch.
+
+All original licensing requirements and restrictions remain applicable.
+This project is not intended to bypass any licensing mechanism.
