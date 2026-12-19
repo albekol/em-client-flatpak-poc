@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=eM Client
+Comment=eM Client for Linux (Unofficial)
+Exec=emclient
+Icon=com.emclient.Wine
+Terminal=false
+Type=Application
+Categories=Network;Email;
+StartupNotify=true
