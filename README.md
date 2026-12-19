@@ -45,6 +45,229 @@ Opening an individual email for the first time may be noticeably slower than und
 
 Apart from this performance issue, we did not encounter any further problems during our latest tests. However, comprehensive regression testing has not yet been performed.
 
+## Technical Findings
+
+### 1. Wine and Flatpak Environment
+
+The proof of concept uses:
+
+- Wine 11.0
+- WineHQ Flatpak BaseApp (stable-25.08)
+- Freedesktop Platform 25.08
+- eM Client 10.4.5674
+- 32-bit compatibility libraries within an x86_64 Flatpak
+
+The original eM Client installation already contains its own
+.NET 8 runtime. No additional Windows .NET installation is required.
+
+The native Linux .NET SDK was used during patch development
+but is not required by the final Flatpak.
+
+### 2. Font Rendering and HTML Display
+
+Initially, HTML email rendering and text formatting did not
+work correctly. The Wine prefix lacked the required Windows
+fonts and corresponding registry entries.
+
+Installing the fonts alone was not sufficient.
+
+The solution consists of:
+
+- Installing the required TrueType fonts into the Wine prefix.
+- Registering the fonts under:
+  `HKLM\Software\Microsoft\Windows NT\CurrentVersion\Fonts`
+- Configuring font fallback under:
+  `HKLM\Software\Microsoft\Windows NT\CurrentVersion\FontLink\SystemLink`
+- Configuring Segoe UI and Tahoma font fallback.
+- Updating the Wine prefix after importing the registry entries.
+
+The original font registration helper was replaced with a
+direct registry import, eliminating the need for an additional
+.NET-based helper application.
+
+After these changes, HTML email rendering, font display and
+editor formatting worked correctly in our tests.
+
+### 3. Windows 8.1 versus Windows 10
+
+Running eM Client in Windows 10 compatibility mode initially
+caused a crash when opening the general application settings.
+
+Switching Wine to Windows 8.1 avoided this particular crash,
+but introduced other problems with rendering and application
+behaviour.
+
+It also caused eM Client to use a different application data
+directory.
+
+Windows 10 mode:
+
+    AppData/Roaming/eM Client for Microsoft Store
+
+Windows 8.1 mode:
+
+    AppData/Roaming/eM Client
+
+Switching between these modes can therefore make existing
+accounts and settings appear to be missing, even though the
+original data directory still exists.
+
+The final Flatpak deliberately uses Windows 10 mode.
+
+The Windows version is configured through the Wine registry:
+
+    HKCU\Software\Wine
+    Version = win10
+
+### 4. Settings Menu Crash and Windows Store API
+
+The settings crash was traced to an unsupported Windows
+Runtime API used to determine whether eM Client is registered
+to launch automatically at system startup.
+
+The exception was:
+
+    System.Runtime.InteropServices.COMException
+    0x80040111 (CLASS_E_CLASSNOTAVAILABLE)
+
+The relevant call sequence was:
+
+    ControlSettingsGeneral.LoadSettings()
+    Integration.IsRegisteredRunAtStartup()
+    MicrosoftStoreAPI.IsRegisteredRunAtStartup()
+    Windows.ApplicationModel.StartupTask.GetAsync()
+    WinRT.ActivationFactory.Get()
+
+The application attempted to use the Windows Store StartupTask
+API, which was unavailable in our Wine environment.
+
+Rather than globally disabling Microsoft Store detection,
+we implemented a narrowly targeted IL patch using Mono.Cecil.
+
+The patch modifies three methods in MailClient.Utils.Integration:
+
+- IsRegisteredRunAtStartup()
+- RegisterRunAtStartup()
+- UnregisterRunAtStartup()
+
+Within these methods, the Microsoft Store-specific branch
+is bypassed, allowing the existing registry-based Windows
+startup implementation to be used instead.
+
+Global Microsoft Store detection and licensing behaviour
+remain unchanged by this additional patch.
+
+After applying the patch, the general settings menu opened
+without crashing in Windows 10 mode.
+
+Native Linux desktop autostart integration has not yet been
+implemented or tested.
+
+### 5. Chromium Embedded Framework (CEF)
+
+Inspection of the bundled libcef.dll revealed the following
+embedded version string:
+
+    73.0.0-em-3683.1959+g59fffa2+chromium-73.0.3683.75
+
+This identifies a Chromium 73-based CEF build, originally
+dating back to 2019.
+
+The custom build identifier suggests an eM Client-specific
+CEF build. We have not established whether subsequent
+security fixes have been backported.
+
+Inspection of the application code also revealed several
+browser configuration settings:
+
+- GPU acceleration is explicitly disabled.
+- The CEF sandbox is disabled.
+- The multi-threaded CEF message loop is disabled.
+- The disable-web-security command-line switch is present.
+
+These findings are relevant to both performance and security.
+Their precise impact on email rendering has not been fully
+established.
+
+### 6. Email Rendering Performance Investigation
+
+Opening an individual email for the first time typically
+required approximately 2-5 seconds in our test environment.
+
+Opening the same email again was considerably faster,
+typically around 80-130 milliseconds.
+
+The delay was not limited to the first email opened after
+application startup. It could also occur when opening other
+previously unopened emails.
+
+We investigated several possible causes:
+
+- GPU acceleration and software rendering.
+- Vulkan and DXVK.
+- CEF browser initialization.
+- CEF message loop configuration.
+- Browser navigation and document loading events.
+- Internal message protocol handlers.
+- Email display information generation.
+- Potential external resource loading and DNS delays.
+
+Temporary instrumentation was added to several managed
+application methods to measure execution times.
+
+The instrumented synchronous methods generally completed
+quickly. Larger delays appeared between browser-related
+events, suggesting that asynchronous browser processing,
+navigation, resource loading or inter-process communication
+may contribute to the observed behaviour.
+
+Enabling GPU acceleration and changing the CEF message loop
+configuration did not resolve the problem in our tests.
+
+We did not establish a definitive root cause.
+
+### 7. Potential CEF Modernization
+
+We also briefly investigated replacing the existing Chromium
+Embedded Framework with a newer version.
+
+However, eM Client uses customized CefGlue assemblies and
+CEF integration code. Updating libcef.dll alone would not
+be sufficient because of potential API and ABI incompatibilities.
+
+A newer CEF integration would require additional development
+and compatibility testing.
+
+We decided not to pursue this further within the scope of
+this proof of concept.
+
+### 8. Final Build Configuration
+
+All experimental GPU, message loop and performance
+instrumentation patches were excluded from the final build.
+
+The final Flatpak retains:
+
+- Grover's Wine compatibility patches.
+- Our additional settings and startup API compatibility patch.
+- Windows 10 compatibility mode.
+- Font installation and registry configuration.
+- The original eM Client runtime and CEF components.
+- Restricted Flatpak filesystem permissions.
+
+No personal email accounts, credentials, email databases
+or existing Wine prefixes are included.
+
+A new Wine prefix is initialized locally when the application
+is launched for the first time.
+
+The objective was to demonstrate a functional Linux deployment
+of eM Client, rather than to modify or modernize its internal
+browser engine.
+
+Further performance optimization and CEF modernization are
+outside the current scope of this project.
+
 ## Disclaimer
 
 This project is an experimental, unofficial proof of concept and is not affiliated with, endorsed by or supported by eM Client.
