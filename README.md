@@ -39,6 +39,22 @@ Two installation options are available:
 - **[a] Make Flatpak (proof of concept) and install**
 - **[b] Install directly (quicker)**
 
+### Development builds without installation
+
+To build without replacing the currently installed application:
+
+```bash
+./build.sh --bundle --no-install
+```
+
+To build without creating a portable bundle:
+
+```bash
+./build.sh --direct --no-install
+```
+
+Required build dependencies may still be installed.
+
 Once installed, eM Client can be launched from your desktop application menu or by running:
 
 ```bash
@@ -71,12 +87,23 @@ During our testing, the following features worked:
 - Application settings
 - Font rendering
 - Desktop integration
+- Regular desktop PRO purchase dialog
+- Successful activation using a valid eM Client PRO license
+- Permanent suppression of automatic application update notifications
+- Update protection successfully tested in the running Flatpak environment
 
 ## Known Limitations
 
 Opening an individual email for the first time may be noticeably slower than under Windows. Subsequent openings of the same email are significantly faster.
 
 Apart from this performance issue, we did not encounter any further problems during our latest tests. However, comprehensive regression testing has not yet been performed.
+
+Automatic application update notifications are intentionally
+suppressed to prevent accidental installation of Windows updates
+that could overwrite the compatibility patches.
+
+Future eM Client releases, including security updates, require
+updated and compatibility-tested Flatpak builds.
 
 ## Technical Findings
 
@@ -174,7 +201,7 @@ The relevant call sequence was:
 The application attempted to use the Windows Store StartupTask
 API, which was unavailable in our Wine environment.
 
-Rather than globally disabling Microsoft Store detection,
+At this stage, rather than globally disabling Microsoft Store detection,
 we implemented a narrowly targeted IL patch using Mono.Cecil.
 
 The patch modifies three methods in MailClient.Utils.Integration:
@@ -187,8 +214,10 @@ Within these methods, the Microsoft Store-specific branch
 is bypassed, allowing the existing registry-based Windows
 startup implementation to be used instead.
 
-Global Microsoft Store detection and licensing behaviour
-remain unchanged by this additional patch.
+This specific startup-related IL patch does not change
+global Microsoft Store detection or licensing logic.
+A separate Wine-level workaround was subsequently introduced,
+as documented in section 10.
 
 After applying the patch, the general settings menu opened
 without crashing in Windows 10 mode.
@@ -282,7 +311,11 @@ instrumentation patches were excluded from the final build.
 The final Flatpak retains:
 
 - Grover's Wine compatibility patches.
+- Wine DLL override correcting Microsoft Store detection.
+- Registration of the required helper assembly in the .NET dependency manifest.
 - Our additional settings and startup API compatibility patch.
+- Our permanent update snooze patch protecting the patched application
+  against accidental in-application updates.
 - Windows 10 compatibility mode.
 - Font installation and registry configuration.
 - The original eM Client runtime and CEF components.
@@ -325,6 +358,120 @@ disabling window management entirely.
 The setting is automatically applied by the Flatpak launcher.
 No manual KDE configuration is required.
 
+### 10. Microsoft Store Detection and License Activation
+
+Independent C# testing revealed inconsistent Windows package
+identity results under Wine 11.0:
+
+- GetCurrentPackageFullName() returned 15700 (no package identity).
+- Windows.ApplicationModel.Package.Current nevertheless
+  returned a valid package object (S_OK).
+
+Consequently, eM Client could incorrectly identify itself as
+a Microsoft Store installation.
+
+The following Wine DLL override resolved this issue in testing:
+
+```bash
+export WINEDLLOVERRIDES="winemenubuilder.exe=d;windows.applicationmodel=d"
+```
+
+The regular desktop licensing interface became available.
+
+A separate assembly resolution error occurred during activation.
+The required community helper assembly was present, but its
+entry in MailClient.deps.json was missing.
+
+Applying Grover's original dependency manifest correction
+resolved the assembly loading error.
+
+Regular PRO license activation using a valid existing license
+was subsequently completed successfully.
+
+Both compatibility fixes have been incorporated into
+the automated build process.
+
+Successful activation using a genuine eM Client PRO license
+has been verified in the running Flatpak environment.
+
+The regular desktop purchase dialog was also successfully opened.
+A complete purchase transaction has not been verified.
+
+Existing activated Wine prefixes and application profiles should
+be preserved when rebuilding or updating the Flatpak.
+
+Rebuilding the Flatpak does not automatically refresh the
+application files inside an already initialized Wine prefix.
+
+All original licensing requirements and restrictions remain
+applicable. This project is not intended to bypass any
+licensing mechanism.
+
+Comprehensive regression testing is still pending.
+
+Whether the earlier startup API patch is redundant after
+introducing the DLL override remains to be investigated.
+
+### 11. Application Update Protection
+
+The built-in eM Client update mechanism presents a potential
+problem for the Flatpak deployment.
+
+Installing a regular Windows application update could overwrite
+the patched application assemblies and render the Flatpak
+partially or completely unusable.
+
+Rather than disabling the entire update infrastructure,
+we implemented a narrowly targeted IL patch using Mono.Cecil.
+
+The patch modifies the following method:
+
+    MailClient.Program.StartupVersionCheck()
+
+The original implementation determines whether the automatic
+update check should run silently based on the configured
+update postponement date (UpdatesPostponedUntil).
+
+The patch replaces a single IL instruction:
+
+    Original: ldloc.s V_7
+    Patched:  ldc.i4.1
+
+As a result, automatic startup update checks always run
+with the silent parameter set to true.
+
+This effectively implements a permanent update snooze
+for automatic startup update notifications.
+
+The advantages of this approach are:
+
+- Automatic startup update notifications are suppressed.
+- Accidental installation of incompatible updates is prevented
+  through the suppressed automatic update dialog.
+- Communication with the update server remains enabled.
+- The manual update check implementation remains unchanged.
+- No additional modifications to licensing logic are required.
+- No external update server blocking is required.
+
+The patch was successfully tested in an isolated Wine prefix
+and subsequently in the running Flatpak environment.
+
+It is distributed as a separate BSDiff patch:
+
+    patches/MailClient.UpdateSnooze.bsdiff
+
+The automated builder applies this patch after verifying
+the previously patched application assemblies.
+
+Separate SHA256 checksums verify the input and output DLLs.
+
+This approach is not a complete technical prohibition of
+all possible application updates. Users should not manually
+install Windows application updates within the Flatpak.
+
+Future eM Client versions should be delivered through updated
+Flatpak builds after compatibility testing.
+
 ## Disclaimer
 
 This project is an experimental, unofficial proof of concept and is not affiliated with, endorsed by or supported by eM Client.
@@ -357,15 +504,3 @@ Additional thanks to:
 Feedback, bug reports, testing and contributions are welcome.
 
 The ultimate goal is to demonstrate a practical way of bringing eM Client to Linux with minimal additional development and maintenance effort.
-
-### Licensing and Activation
-
-License activation and in-app purchases have not been fully tested.
-Microsoft Store purchasing functionality may not work under Wine.
-
-Our additional Microsoft Store compatibility patch modifies only
-three startup-related methods. An IL comparison found no changes
-to the licensing logic attributable to this patch.
-
-All original licensing requirements and restrictions remain applicable.
-This project is not intended to bypass any licensing mechanism.

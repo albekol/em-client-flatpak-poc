@@ -3,7 +3,7 @@ set -euo pipefail
 
 export WINEPREFIX="$XDG_DATA_HOME/wine"
 export WINEDEBUG="-all"
-export WINEDLLOVERRIDES="winemenubuilder.exe=d"
+export WINEDLLOVERRIDES="winemenubuilder.exe=d;windows.applicationmodel=d"
 
 APP="$WINEPREFIX/drive_c/Program Files (x86)/eM Client"
 

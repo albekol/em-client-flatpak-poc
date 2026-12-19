@@ -13,6 +13,7 @@ export FONT_BASE_URL="${FONT_BASE_URL:-https://raw.githubusercontent.com/Chinchi
 
 BUNDLE=false
 CLEAN=false
+INSTALL=true
 INTERACTIVE=true
 
 for ARG in "$@"; do
@@ -20,6 +21,7 @@ for ARG in "$@"; do
         --bundle) BUNDLE=true; INTERACTIVE=false ;;
         --direct) BUNDLE=false; INTERACTIVE=false ;;
         --clean) CLEAN=true ;;
+        --no-install) INSTALL=false ;;
         *)
             echo "Unknown option: $ARG"
             exit 1
@@ -142,12 +144,38 @@ cp helpers/MailClient.Wine.dll payload/emclient/
 cp helpers/MailClient.Licensing.BouncyCastlePatch.dll \
     payload/emclient/
 
+# Register helper assembly in the .NET dependency manifest.
+echo "=== Updating .NET dependency manifest ==="
+
+python3 scripts/patch-deps-json.py \
+    payload/emclient/MailClient.deps.json
+
 # Verify patched DLLs
 echo "=== Verifying patched DLLs ==="
 
 (
     cd payload/emclient
     sha256sum -c ../../checksums/patched-dlls.sha256
+)
+
+# Apply permanent update snooze patch
+echo "=== Applying update snooze patch ==="
+
+(
+    cd payload/emclient
+    sha256sum -c ../../checksums/update-snooze-input.sha256
+)
+
+bspatch \
+    payload/emclient/MailClient.dll \
+    work/MailClient.UpdateSnooze.dll \
+    patches/MailClient.UpdateSnooze.bsdiff
+
+mv work/MailClient.UpdateSnooze.dll payload/emclient/MailClient.dll
+
+(
+    cd payload/emclient
+    sha256sum -c ../../checksums/update-snooze-output.sha256
 )
 
 # Download and verify fonts
@@ -157,12 +185,19 @@ bash scripts/fonts.sh
 # Extract original application icons
 bash scripts/icons.sh
 
-# Build and install Flatpak
+# Build Flatpak and optionally install it
+INSTALL_ARGS=()
+if "$INSTALL"; then
+    INSTALL_ARGS+=(--install)
+else
+    echo "=== Build only: installation disabled ==="
+fi
+
 echo "=== Building Flatpak ==="
 
 flatpak-builder \
     --user \
-    --install \
+    "${INSTALL_ARGS[@]}" \
     --install-deps-from=flathub \
     --force-clean \
     --repo=repo \
