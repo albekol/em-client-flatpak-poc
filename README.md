@@ -1,3 +1,22 @@
+## IMPORTANT – Legal Disclaimer
+
+This project is an unofficial proof of concept intended solely
+to demonstrate the technical feasibility of running eM Client
+on Linux using Wine and Flatpak.
+
+The resulting Flatpak contains proprietary software and other
+copyrighted components. Redistribution of the generated Flatpak
+is not permitted without prior authorization from the respective
+rights holders.
+
+This project does not grant any additional rights or licenses
+to third-party software. All applicable license terms and
+copyright restrictions remain in effect.
+
+**USE ENTIRELY AT YOUR OWN RISK.**
+
+---
+
 # eM Client for Linux – Flatpak Proof of Concept
 
 An unofficial proof of concept for running eM Client 10.4.5674 on Linux using Wine and Flatpak.

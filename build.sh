@@ -55,6 +55,30 @@ if "$INTERACTIVE"; then
 fi
 
 # Check and install dependencies
+
+# Mandatory legal acknowledgment
+echo
+echo "=== IMPORTANT - Legal Disclaimer ==="
+echo
+echo "Redistribution of the generated Flatpak is not permitted"
+echo "without prior authorization from the respective rights holders."
+echo
+echo "You must comply with all applicable copyright and licensing terms."
+echo "Use entirely at your own risk."
+echo
+
+read -rp "Do you accept these conditions? [y/N]: " ACCEPT
+
+case "$ACCEPT" in
+    y|Y)
+        echo "Conditions accepted."
+        ;;
+    *)
+        echo "Conditions not accepted. Build aborted."
+        exit 1
+        ;;
+esac
+
 echo "=== Checking dependencies ==="
 bash scripts/dependencies.sh
 
