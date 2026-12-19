@@ -44,7 +44,9 @@ is particularly welcome.
 During our testing, the following features worked:
 
 - IMAP email accounts
-- Calendar
+- Local calendar
+- iCalendar (iCal)
+- Contacts
 - HTML email rendering
 - Email composition and formatting
 - Application settings
