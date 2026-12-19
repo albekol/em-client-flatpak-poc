@@ -28,7 +28,18 @@ flatpak run com.emclient.Wine
 
 ## Current Status
 
-The proof of concept has been successfully tested on Fedora 45.
+The proof of concept has been successfully tested on:
+
+- **Distribution:** Fedora Linux 45
+- **Desktop environment:** KDE Plasma
+- **Window manager:** KWin
+- **Architecture:** x86_64
+- **Wine version:** 11.0
+- **Flatpak runtime:** Freedesktop Platform 25.08
+
+Other Linux distributions and desktop environments have not
+yet been tested. Feedback from users of other environments
+is particularly welcome.
 
 During our testing, the following features worked:
 
@@ -267,6 +278,30 @@ browser engine.
 
 Further performance optimization and CEF modernization are
 outside the current scope of this project.
+
+### 9. Window Decoration Compatibility (KDE / KWin)
+
+When maximizing eM Client under KDE Plasma, the native window
+title bar covered parts of the application's own interface,
+including the search field.
+
+Inspection of the X11 window properties showed that Wine
+requested native window decorations through _MOTIF_WM_HINTS.
+
+Manually modifying these X11 properties did not resolve
+the issue. Disabling window decorations through a KDE
+window rule worked, but required desktop-specific configuration.
+
+The final solution is an application-specific Wine registry entry:
+
+    HKCU\Software\Wine\AppDefaults\MailClient.exe\X11 Driver
+    Decorated = N (REG_SZ)
+
+This prevents the unwanted native window decoration without
+disabling window management entirely.
+
+The setting is automatically applied by the Flatpak launcher.
+No manual KDE configuration is required.
 
 ## Disclaimer
 

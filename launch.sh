@@ -38,5 +38,16 @@ if [ ! -f "$WINEPREFIX/.emclient-fonts-v1" ]; then
     touch "$WINEPREFIX/.emclient-fonts-v1"
 fi
 
+
+# Disable native window decorations for eM Client.
+# Prevents the window manager from covering the application's search bar.
+if [ ! -f "$WINEPREFIX/.emclient-decoration-v1" ]; then
+    wine reg add \
+        'HKCU\Software\Wine\AppDefaults\MailClient.exe\X11 Driver' \
+        /v Decorated /t REG_SZ /d N /f
+    wineserver -w
+    touch "$WINEPREFIX/.emclient-decoration-v1"
+fi
+
 cd "$APP"
 exec wine "$APP/MailClient.exe" "$@"
